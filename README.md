@@ -15,6 +15,20 @@
 
 ---
 
+## AI Usage & Development Transparency
+
+A large language model (Google Gemini) was used iteratively as a pair-programming, refactoring, and debugging assistant across multi-turn development sessions while maintaining human-led architectural decisions and empirical webcam testing:
+
+| Development Task | How AI Was Used | What Was Checked, Verified & Changed |
+| :--- | :--- | :--- |
+| **Model Selection & Blendshape Migration** | Suggested migrating from geometric Eye Aspect Ratio (EAR) and iris coordinates to Google MediaPipe Tasks `FaceLandmarker` (`output_face_blendshapes=True`) using `eyeBlinkLeft`/`eyeBlinkRight` scores and nose-tip tracking (`landmark 4`). | Tested both approaches empirically on webcam, verified pitch invariance when looking down at bottom screen corners, and built the automated `.task` model downloader (`model_loader.py`). |
+| **Modular Refactoring & JSON Config** | Generated boilerplate for separating monolithic tracking code into modular classes (`NoseCursorController`, `EyeGestureController`) and externalizing parameters into `config/config.json` with live `'R'` hot-reload. | Reorganized the directory structure into `main.py`, `config/`, and `Helpers/`, verified relative `pathlib.Path` resolution across directories, and added inline `_doc_*` keys in `config.json` for readability. |
+| **Debugging Anchor-Lock Contention** | Diagnosed why the cursor froze without triggering clicks (`both_eyes_closed` blocking single-eye anchor entry during sympathetic squinting) and proposed asymmetry prioritization (`abs(blink_l - blink_r) < asymmetry_margin`). | Empirically tested live `Blink L` / `Blink R` HUD scores on webcam, tuned thresholds (`anchor_close_score: 0.42`, `wink_close_score: 0.30`, `anchor_hold_delay: 0.12s`), and fixed an `AttributeError` (`missing reset()`) introduced during refactoring. |
+| **Daily Multi-Level Logging (`logger.py`)** | Designed a 4-level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) logging architecture using `TimedRotatingFileHandler` and integrated log calls across all modules one file at a time. | Specified the requirement for one `.log` file per day to avoid folder clutter, verified that `INFO` captures `WARNING` and `ERROR` hierarchically, and confirmed rate-limiting prevented frame-loop log flooding. |
+| **Documentation & Report Structuring** | Drafted `README.md` templates, ASCII architecture diagrams, and initial report outlines aligned with Assignment 1 literature on motor-impaired developers. | Reviewed and edited all text to match the exact repository state, verified every parameter value against `config/config.json`, and resolved offline `URLError` model-caching issues locally. |
+
+---
+
 ## Project Structure
 
 ```text
@@ -32,47 +46,6 @@ FaceCursor/
 │   └── cursor_controller.py     # Kinematic mapping, deadzone filter & velocity-adaptive smoothing
 └── README.md
 ```
-
----
-
-## System Architecture
-
-FaceCursor follows a modular pipeline that separates probabilistic computer vision extraction from deterministic state-machine gesture logic and OS-level cursor actuation:
-
-```text
-┌─────────────────────┐      ┌──────────────────────────┐
-│   Webcam Stream     │      │    config/config.json    │
-│  (OpenCV Mirrored)  │      │ (Thresholds & Bounds)    │
-└──────────┬──────────┘      └────────────┬─────────────┘
-           ▼                              │
-┌─────────────────────┐                   │
-│ MediaPipe Tasks API │                   │
-│  (FaceLandmarker)   │                   │
-└──────────┬──────────┘                   │
-           │                              │
-           ├──────────────────────┐       │
-           ▼                      ▼       ▼
-┌─────────────────────┐  ┌──────────────────────────┐
-│   calibration.py    │  │     eye_gestures.py      │
-│ get_nose_position() │  │   EyeGestureController   │
-│ get_blink_scores()  │  │ - Asymmetric Anchor Lock │
-└──────────┬──────────┘  │ - Double-Wink Clicks     │
-           │             │ - Symmetric 3x/5x Blinks │
-           │             └────────────┬─────────────┘
-           │ (rel_x, rel_y)           │ can_move_cursor() / Commands
-           ▼                          ▼
-┌────────────────────────────────────────────────────────┐
-│                  cursor_controller.py                  │
-│                  NoseCursorController                  │
-│       (Calibration Mapping -> Deadzone -> Smoothing)   │
-└──────────────────────────┬─────────────────────────────┘
-                           ▼
-┌────────────────────────────────────────────────────────┐
-│                    PyAutoGUI Engine                    │
-│          (OS Cursor Movement & Click Events)           │
-└────────────────────────────────────────────────────────┘
-```
-
 ---
 
 ## Libraries & Models Used
